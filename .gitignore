@@ -13,3 +13,6 @@ __pycache__/
 
 # Local, machine-specific
 .env
+
+# Personal Claude Code settings (keep project .claude/settings.json shareable, ignore local overrides)
+.claude/settings.local.json

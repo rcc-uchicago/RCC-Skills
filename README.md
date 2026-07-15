@@ -74,6 +74,35 @@ your `~/.claude/CLAUDE.md`.
 (If you instead run Claude Code from inside this cloned repo, `CLAUDE.md` loads automatically and
 you can skip this step.)
 
+### Optional: shell shortcuts and a default effort level
+
+Two shell aliases make day-to-day use quick. Add them to your `~/.bashrc` (or `~/.zshrc`),
+replacing the path with your own clone location:
+
+```bash
+alias r='cd /path/to/RCC-Skills'                    # jump to your clone
+alias c='claude --dangerously-skip-permissions'     # launch Claude Code without permission prompts
+```
+
+Reload with `source ~/.bashrc`, then your flow is just `r` then `c`.
+
+> `--dangerously-skip-permissions` (equivalently `--permission-mode bypassPermissions`) skips
+> every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
+> in environments you trust.
+
+To make Claude Code default to a specific **reasoning effort** *only in this directory* — without
+changing your global default or any other project — drop an `effortLevel` into a personal,
+git-ignored settings file at the repo root:
+
+```bash
+mkdir -p .claude
+echo '{ "effortLevel": "medium" }' > .claude/settings.local.json   # low | medium | high | xhigh
+```
+
+`.claude/settings.local.json` is personal and git-ignored by this repo, so it is never committed;
+it takes effect only when Claude Code runs with this directory as the working directory. (Project
+settings precedence: `.claude/settings.local.json` → `.claude/settings.json` → `~/.claude/settings.json`.)
+
 ## How it works
 
 Each skill is a directory with a `SKILL.md` whose front-matter `description` tells Claude *when* to
