@@ -91,15 +91,9 @@ Reload with `source ~/.bashrc`, then just run `r` to drop into the repo and star
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
 > in environments you trust.
 
-To default this directory to a specific **reasoning effort**, add a personal, git-ignored settings
-file at the repo root:
-
-```bash
-mkdir -p .claude
-echo '{ "effortLevel": "medium" }' > .claude/settings.local.json   # low | medium | high | xhigh
-```
-
-It applies only in this directory and is never committed.
+This repo ships a `.claude/settings.json` that defaults sessions here to **medium** reasoning
+effort (plenty for these tasks) — and only here, not your other projects. Want a different level?
+Add a personal, git-ignored override: `echo '{ "effortLevel": "high" }' > .claude/settings.local.json`.
 
 ## How it works
 
