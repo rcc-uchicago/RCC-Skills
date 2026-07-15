@@ -1,0 +1,15 @@
+# Editor / OS cruft
+.DS_Store
+*.swp
+*~
+
+# Python artifacts (in case anyone adds tooling)
+__pycache__/
+*.pyc
+*.pyo
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Local, machine-specific
+.env
