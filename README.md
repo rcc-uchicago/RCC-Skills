@@ -91,23 +91,15 @@ Reload with `source ~/.bashrc`, then just run `r` to drop into the repo and star
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
 > in environments you trust.
 
-To make Claude Code default to a specific **reasoning effort** *only in this directory* — without
-changing your global default or any other project — drop an `effortLevel` into a personal,
-git-ignored settings file at the repo root:
+To default this directory to a specific **reasoning effort**, add a personal, git-ignored settings
+file at the repo root:
 
 ```bash
 mkdir -p .claude
-cat > .claude/settings.local.json <<'JSON'
-{ "effortLevel": "medium", "ultracode": false }
-JSON
+echo '{ "effortLevel": "medium" }' > .claude/settings.local.json   # low | medium | high | xhigh
 ```
 
-`effortLevel` accepts `low | medium | high | xhigh`. Add `"ultracode": false` if you run Claude
-Code with **ultracode enabled globally** — ultracode forces `xhigh` and would otherwise override
-`effortLevel`. `.claude/settings.local.json` is personal and git-ignored by this repo, so it is
-never committed; it applies only when Claude Code runs with this directory as the working
-directory. (Precedence: CLI flags like `--effort medium` > `.claude/settings.local.json` >
-`.claude/settings.json` > `~/.claude/settings.json`.)
+It applies only in this directory and is never committed.
 
 ## How it works
 
