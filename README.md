@@ -80,11 +80,12 @@ Two shell aliases make day-to-day use quick. Add them to your `~/.bashrc` (or `~
 replacing the path with your own clone location:
 
 ```bash
-alias r='cd /path/to/RCC-Skills'                    # jump to your clone
-alias c='claude --dangerously-skip-permissions'     # launch Claude Code without permission prompts
+alias r='cd /path/to/RCC-Skills && claude --dangerously-skip-permissions'   # jump in AND launch
+alias c='claude --dangerously-skip-permissions'                             # launch from anywhere
 ```
 
-Reload with `source ~/.bashrc`, then your flow is just `r` then `c`.
+Reload with `source ~/.bashrc`, then just run `r` to drop into the repo and start Claude Code
+(or `c` to launch it from any directory).
 
 > `--dangerously-skip-permissions` (equivalently `--permission-mode bypassPermissions`) skips
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
