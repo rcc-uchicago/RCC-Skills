@@ -97,12 +97,17 @@ git-ignored settings file at the repo root:
 
 ```bash
 mkdir -p .claude
-echo '{ "effortLevel": "medium" }' > .claude/settings.local.json   # low | medium | high | xhigh
+cat > .claude/settings.local.json <<'JSON'
+{ "effortLevel": "medium", "ultracode": false }
+JSON
 ```
 
-`.claude/settings.local.json` is personal and git-ignored by this repo, so it is never committed;
-it takes effect only when Claude Code runs with this directory as the working directory. (Project
-settings precedence: `.claude/settings.local.json` → `.claude/settings.json` → `~/.claude/settings.json`.)
+`effortLevel` accepts `low | medium | high | xhigh`. Add `"ultracode": false` if you run Claude
+Code with **ultracode enabled globally** — ultracode forces `xhigh` and would otherwise override
+`effortLevel`. `.claude/settings.local.json` is personal and git-ignored by this repo, so it is
+never committed; it applies only when Claude Code runs with this directory as the working
+directory. (Precedence: CLI flags like `--effort medium` > `.claude/settings.local.json` >
+`.claude/settings.json` > `~/.claude/settings.json`.)
 
 ## How it works
 
