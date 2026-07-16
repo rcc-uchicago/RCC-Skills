@@ -31,7 +31,6 @@ Claude picks the right one automatically from the user's question:
 | Disk usage, file permissions, path info, sharing directories | `disk-file-management` |
 | "How to" questions, policies, software setup, RCC services | `rcc-documentation-rag` |
 | External web search when RCC tools/docs are insufficient | `web-search-fetch` |
-| Stocks, weather, news, current events requiring recency | `time-sensitive-queries` |
 | Parsing Slurm output, normalizing states, GPU detection | `slurm-utility-functions` |
 
 <!-- BEGIN operating-rules (copy into ~/.claude/CLAUDE.md for global effect) -->
