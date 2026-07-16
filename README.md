@@ -94,6 +94,12 @@ This repo ships a `.claude/settings.json` that defaults sessions here to **mediu
 effort (plenty for these tasks) — and only here, not your other projects. Want a different level?
 Add a personal, git-ignored override: `echo '{ "effortLevel": "high" }' > .claude/settings.local.json`.
 
+That same `.claude/settings.json` also selects a **terse output style** — `RCC Answers`, defined in
+`.claude/output-styles/` — so Claude replies like a Q&A tool: the answer first, no reasoning
+narration or filler, and again only in this repo. Prefer the standard, more explanatory style? Run
+`/output-style default`, or add `"outputStyle": "default"` to your git-ignored
+`.claude/settings.local.json`.
+
 ## How it works
 
 Each skill is a directory with a `SKILL.md` whose front-matter `description` tells Claude *when* to
