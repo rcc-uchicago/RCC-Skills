@@ -23,7 +23,6 @@ Everything runs through Claude Code's built-in tools (`Bash`, `WebFetch`/`WebSea
 | `disk-file-management` | Disk usage, file/permission inspection, sharing a directory with your group |
 | `rcc-documentation-rag` | Answer how-to/policy/software questions from the **live** RCC docs (`docs.rcc.uchicago.edu`) |
 | `web-search-fetch` | Fallback web search/fetch for questions the RCC tools/docs don't cover |
-| `time-sensitive-queries` | Handle recency-sensitive questions (stocks/weather/news) with fresh sources |
 | `slurm-utility-functions` | Shared low-level helpers for parsing/normalizing Slurm output |
 
 The RCC docs skill **fetches the official documentation live** (`https://docs.rcc.uchicago.edu`

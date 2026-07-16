@@ -22,7 +22,7 @@ Fallback web search and URL content fetching when RCC tools and docs do not have
 
 ### WebSearch
 - Returns a list of results (title, URL, snippet). Use freshness hints in the query for
-  time-sensitive topics (see `time-sensitive-queries`).
+  time-sensitive topics.
 
 ### WebFetch
 - Fetches a URL and returns its readable text content. This is what turns a search result into
@@ -56,15 +56,14 @@ User: "what's the weather today?"
 Decide when to reach for the web tools:
 
 1. **Preempt** (search BEFORE answering): the query is clearly non-RCC and recency-bound
-   (weather, stocks, news, "latest"/"today"/"now"). Don't draft a stale answer first — see
-   `time-sensitive-queries`.
+   (weather, stocks, news, "latest"/"today"/"now"). Don't draft a stale answer first.
 2. **Fallback** (search AFTER an RCC attempt): CLI tools + RCC docs could not answer, OR your
    draft answer is a scope refusal ("I'm an assistant specifically for RCC…", "outside my
    domain", "is there something RCC-related…"). Treat that refusal as a signal to search and
    answer directly instead.
 3. **Retry** (search AGAIN after answering): your answer looks stale for a time-sensitive query
    — "as of <past year>", "for real-time data", mentions only years before the current year.
-   Re-fetch fresh sources and correct it. See `time-sensitive-queries` for staleness markers.
+   Re-fetch fresh sources and correct it.
 
 Never refuse a non-RCC question by scope — search, fetch, and answer.
 
