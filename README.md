@@ -90,9 +90,9 @@ Reload with `source ~/.bashrc`, then just run `r` to drop into the repo and star
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
 > in environments you trust.
 
-This repo ships a `.claude/settings.json` that defaults sessions here to **medium** reasoning
-effort (plenty for these tasks) — and only here, not your other projects. Want a different level?
-Add a personal, git-ignored override: `echo '{ "effortLevel": "high" }' > .claude/settings.local.json`.
+This repo ships a `.claude/settings.json` that defaults sessions here to **high** reasoning
+effort — and only here, not your other projects. Want a different level? Add a personal,
+git-ignored override: `echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`.
 
 That same `.claude/settings.json` also selects a **terse output style** — `RCC Answers`, defined in
 `.claude/output-styles/` — so Claude replies like a Q&A tool: the answer first, no reasoning
