@@ -90,12 +90,16 @@ replacing the paths with your own clone location:
 ```bash
 # RCC assistant, launchable from ANY directory: keeps your current working directory
 # (so "what's using space here?" works) while loading this repo's config.
-alias r='claude --dangerously-skip-permissions --effort high \
+alias r='CLAUDE_CODE_EFFORT_LEVEL=high claude --dangerously-skip-permissions --effort high \
   --settings /path/to/RCC-Skills/.claude/settings.json \
   --append-system-prompt "$(cat /path/to/RCC-Skills/CLAUDE.md)"'
 
 alias c='claude --dangerously-skip-permissions'   # plain launch, no RCC config
 ```
+
+Drop the `CLAUDE_CODE_EFFORT_LEVEL=` prefix if you don't export that variable globally
+(`echo "${CLAUDE_CODE_EFFORT_LEVEL:-<unset>}"` — if unset, `--effort` alone is enough,
+and you can drop that too and let `.claude/settings.json` govern).
 
 Reload with `source ~/.bashrc`, then run `r`.
 
@@ -109,14 +113,13 @@ auto-discovered — the flags are what carry the config across. So:
   mkdir -p "$CFG/output-styles"
   ln -sfn "$PWD/.claude/output-styles/rcc-answers.md" "$CFG/output-styles/"
   ```
-- **`--effort` may be mandatory.** Settings-file `effortLevel` is *not* the top of the
-  precedence chain — an exported `CLAUDE_CODE_EFFORT_LEVEL` beats it, and a CLI flag beats
-  that. If you (or an earlier setup) export a global effort level, an explicit `--effort` on
-  the alias is the only way to run RCC sessions at a different level. Check with:
-  ```bash
-  echo "${CLAUDE_CODE_EFFORT_LEVEL:-<unset>}"
-  ```
-  If it's unset, you can drop `--effort` from the alias and let `.claude/settings.json` govern.
+- **A globally exported `CLAUDE_CODE_EFFORT_LEVEL` wins, and `--effort` does not beat it.**
+  This was established the hard way: with `CLAUDE_CODE_EFFORT_LEVEL=max` exported from a
+  shell profile, an alias carrying `--effort medium` (and later `--effort high`) still
+  started sessions at **max**. Settings-file `effortLevel` loses to it as well. The fix is
+  not to outrank the variable but to **replace its value for that one invocation**, by
+  prefixing the alias with `CLAUDE_CODE_EFFORT_LEVEL=high` as shown above. `--effort` is
+  kept alongside it as a no-cost belt-and-braces for setups without the export.
 
 > `--dangerously-skip-permissions` (equivalently `--permission-mode bypassPermissions`) skips
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
@@ -127,8 +130,11 @@ style (answer first, no narration or filler) — for RCC sessions only, not your
 Want a different level for yourself? Add a personal, git-ignored override:
 `echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`. Prefer the standard,
 explanatory style? Run `/output-style default`, or put `"outputStyle": "default"` in that same
-local file. **Verify what a running session actually has** with `/effort` and `/output-style` —
-the banner shows the effort level too, and it is the only reliable check.
+local file. **Verify what a running session actually has** from the startup banner
+(`Opus 5 (1M context) with <level> effort`) or `/effort`. There is no way to read the
+effective level from outside a session — it is absent from `--output-format json` and from
+`--debug` — so the banner is the only reliable check. Confirm it after any change here
+rather than reasoning about which config layer should have won.
 
 ## How it works
 
