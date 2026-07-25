@@ -45,15 +45,24 @@ cd RCC-Skills
 ./setup.sh
 ```
 
-`setup.sh` **symlinks** each skill into `~/.claude/skills/`, so a later `git pull` updates them
-automatically. Prefer independent copies? Use `./setup.sh --copy`. Install somewhere else with
-`CLAUDE_SKILLS_DIR=/path ./setup.sh`.
+`setup.sh` **symlinks** each skill into your Claude config dir, so a later `git pull` updates
+them automatically. Prefer independent copies? Use `./setup.sh --copy`. Install somewhere else
+with `CLAUDE_SKILLS_DIR=/path ./setup.sh`.
+
+> ⚠️ **If `CLAUDE_CONFIG_DIR` is set, personal skills live in `$CLAUDE_CONFIG_DIR/skills` and
+> `~/.claude` is not consulted at all.** Installing to a hardcoded `~/.claude/skills` in that
+> case fails silently — no error, the skills simply never load, and the assistant behaves as
+> if this repo does not exist. `setup.sh` honours `CLAUDE_CONFIG_DIR`; verify afterwards with:
+>
+> ```bash
+> claude -p "List the skills you can invoke with the Skill tool"
+> ```
 
 <details>
 <summary>Manual install (no script)</summary>
 
 ```bash
-DEST="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
+DEST="${CLAUDE_SKILLS_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills}"
 mkdir -p "$DEST"
 # symlink (auto-updates on git pull):
 for d in skills/*/; do ln -sfn "$PWD/$d" "$DEST/$(basename "$d")"; done
@@ -80,8 +89,8 @@ replacing the paths with your own clone location:
 
 ```bash
 # RCC assistant, launchable from ANY directory: keeps your current working directory
-# (so "what's using space here?" works) while loading this repo's committed config.
-alias r='claude --dangerously-skip-permissions \
+# (so "what's using space here?" works) while loading this repo's config.
+alias r='claude --dangerously-skip-permissions --effort high \
   --settings /path/to/RCC-Skills/.claude/settings.json \
   --append-system-prompt "$(cat /path/to/RCC-Skills/CLAUDE.md)"'
 
@@ -91,17 +100,23 @@ alias c='claude --dangerously-skip-permissions'   # plain launch, no RCC config
 Reload with `source ~/.bashrc`, then run `r`.
 
 Because `r` does **not** `cd` into the repo, the project's `.claude/` is never
-auto-discovered — `--settings` and `--append-system-prompt` are what carry the config
-across. Two consequences worth knowing:
+auto-discovered — the flags are what carry the config across. So:
 
-- **Install the skills globally** (see above). A `cd`-less session finds skills in
-  `~/.claude/skills/`, not in this repo.
-- **Copy the output style globally too**, or the `outputStyle` name won't resolve:
-  `mkdir -p ~/.claude/output-styles && cp .claude/output-styles/rcc-answers.md ~/.claude/output-styles/`
-
-> ⚠️ **Do not put `--effort` on the alias.** A command-line flag outranks every settings
-> file, so a hardcoded `--effort` silently overrides the committed `effortLevel` and the
-> repo's config stops meaning anything. Set the level in `.claude/settings.json` instead.
+- **Skills** must be installed into your Claude config dir (`./setup.sh`, above).
+- **The output style** must live there too, or the `outputStyle` name won't resolve:
+  ```bash
+  CFG="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+  mkdir -p "$CFG/output-styles"
+  ln -sfn "$PWD/.claude/output-styles/rcc-answers.md" "$CFG/output-styles/"
+  ```
+- **`--effort` may be mandatory.** Settings-file `effortLevel` is *not* the top of the
+  precedence chain — an exported `CLAUDE_CODE_EFFORT_LEVEL` beats it, and a CLI flag beats
+  that. If you (or an earlier setup) export a global effort level, an explicit `--effort` on
+  the alias is the only way to run RCC sessions at a different level. Check with:
+  ```bash
+  echo "${CLAUDE_CODE_EFFORT_LEVEL:-<unset>}"
+  ```
+  If it's unset, you can drop `--effort` from the alias and let `.claude/settings.json` govern.
 
 > `--dangerously-skip-permissions` (equivalently `--permission-mode bypassPermissions`) skips
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
@@ -112,7 +127,8 @@ style (answer first, no narration or filler) — for RCC sessions only, not your
 Want a different level for yourself? Add a personal, git-ignored override:
 `echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`. Prefer the standard,
 explanatory style? Run `/output-style default`, or put `"outputStyle": "default"` in that same
-local file. Check what a running session actually has with `/effort` and `/output-style`.
+local file. **Verify what a running session actually has** with `/effort` and `/output-style` —
+the banner shows the effort level too, and it is the only reliable check.
 
 ## How it works
 
