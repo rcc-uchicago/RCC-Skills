@@ -76,29 +76,43 @@ you can skip this step.)
 ### Optional: shell shortcuts and a default effort level
 
 Two shell aliases make day-to-day use quick. Add them to your `~/.bashrc` (or `~/.zshrc`),
-replacing the path with your own clone location:
+replacing the paths with your own clone location:
 
 ```bash
-alias r='cd /path/to/RCC-Skills && claude --dangerously-skip-permissions'   # jump in AND launch
-alias c='claude --dangerously-skip-permissions'                             # launch from anywhere
+# RCC assistant, launchable from ANY directory: keeps your current working directory
+# (so "what's using space here?" works) while loading this repo's committed config.
+alias r='claude --dangerously-skip-permissions \
+  --settings /path/to/RCC-Skills/.claude/settings.json \
+  --append-system-prompt "$(cat /path/to/RCC-Skills/CLAUDE.md)"'
+
+alias c='claude --dangerously-skip-permissions'   # plain launch, no RCC config
 ```
 
-Reload with `source ~/.bashrc`, then just run `r` to drop into the repo and start Claude Code
-(or `c` to launch it from any directory).
+Reload with `source ~/.bashrc`, then run `r`.
+
+Because `r` does **not** `cd` into the repo, the project's `.claude/` is never
+auto-discovered — `--settings` and `--append-system-prompt` are what carry the config
+across. Two consequences worth knowing:
+
+- **Install the skills globally** (see above). A `cd`-less session finds skills in
+  `~/.claude/skills/`, not in this repo.
+- **Copy the output style globally too**, or the `outputStyle` name won't resolve:
+  `mkdir -p ~/.claude/output-styles && cp .claude/output-styles/rcc-answers.md ~/.claude/output-styles/`
+
+> ⚠️ **Do not put `--effort` on the alias.** A command-line flag outranks every settings
+> file, so a hardcoded `--effort` silently overrides the committed `effortLevel` and the
+> repo's config stops meaning anything. Set the level in `.claude/settings.json` instead.
 
 > `--dangerously-skip-permissions` (equivalently `--permission-mode bypassPermissions`) skips
 > every tool-permission prompt. These skills are read-mostly and safe by design, but only use this
 > in environments you trust.
 
-This repo ships a `.claude/settings.json` that defaults sessions here to **high** reasoning
-effort — and only here, not your other projects. Want a different level? Add a personal,
-git-ignored override: `echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`.
-
-That same `.claude/settings.json` also selects a **terse output style** — `RCC Answers`, defined in
-`.claude/output-styles/` — so Claude replies like a Q&A tool: the answer first, no reasoning
-narration or filler, and again only in this repo. Prefer the standard, more explanatory style? Run
-`/output-style default`, or add `"outputStyle": "default"` to your git-ignored
-`.claude/settings.local.json`.
+`.claude/settings.json` sets **high** reasoning effort and the terse **`RCC Answers`** output
+style (answer first, no narration or filler) — for RCC sessions only, not your other projects.
+Want a different level for yourself? Add a personal, git-ignored override:
+`echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`. Prefer the standard,
+explanatory style? Run `/output-style default`, or put `"outputStyle": "default"` in that same
+local file. Check what a running session actually has with `/effort` and `/output-style`.
 
 ## How it works
 
