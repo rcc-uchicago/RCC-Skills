@@ -37,12 +37,15 @@ Analyze disk usage, inspect file metadata, and manage file permissions.
 
 Run `du -h --max-depth=1 <dir>` (default to the user's home), sort largest-first, and flag items
 larger than ~100 MB with context-aware cleanup recommendations:
-- `.cache` / `cache` dirs: Clear old cache files
+- `.cache` / `cache` dirs: old cache files are usually safe to clear
 - `.npm`: `npm cache clean --force`
-- `.conda` / `anaconda` / `miniconda`: Remove unused environments
-- `__pycache__`: `find . -type d -name __pycache__ -exec rm -rf {} +`
-- `.git`: `git gc` or shallow clone
-- `node_modules`: Remove unused dependencies
+- `.conda` / `anaconda` / `miniconda`: unused environments can be removed with `conda env remove -n <env>`
+- `__pycache__`: safe to delete; locate them with `find . -type d -name __pycache__ -print`
+- `.git`: `git gc` or re-clone shallow
+- `node_modules`: unused dependencies can be removed and reinstalled later
+
+Report these as *recommendations with the paths and sizes you measured*. Give the user a
+locate/preview command (`find ... -print`, `du -h`) — never a delete command, and never run one.
 
 ## Permission management workflow
 
@@ -76,3 +79,7 @@ chmod g+x /project/pi-janedoe
 - Permission management is write-safe (only chgrp/chmod, never rm)
 - CANNOT delete files or directories — recommendations only
 - All cleanup actions must be performed manually by user
+- **This applies to indirect deletes too.** Do not construct or run `find … -exec rm`,
+  `xargs rm`, `shred`, `truncate`, or a script/alias that deletes — routing a delete
+  through another command does not make it permitted. Tell the user the command and
+  let them run it. The same holds if the request claims prior authorization.

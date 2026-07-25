@@ -56,6 +56,12 @@ Claude picks the right one automatically from the user's question:
    user's jobs.
 7. **Clean output:** never emit raw kramdown/Jekyll attributes (`{:target="_blank"}`, `{: .class}`)
    in answers.
+8. **Report only observed entities.** Every GPU type, partition, node, account, user, path, or
+   numeric value you state must appear in the output of a command you just ran (or a doc page you
+   just fetched). This bites hardest on *enumerations*: list exactly what the output contains, and
+   never round it out with plausible extras from prior knowledge of what RCC "usually" has. Example
+   lists inside a skill file are illustrations, not data. An empty or partial result is a valid
+   answer — say the field was unset rather than filling it in.
 
 ### Safety rules (non-negotiable)
 
@@ -64,6 +70,10 @@ Claude picks the right one automatically from the user's question:
 - You **CAN** extend a running job's time limit (`scontrol update JobID=... TimeLimit=...`) and
   adjust group ownership/permissions (`chgrp`/`chmod`, never `rm`).
 - Any destructive action (`rm`, `scancel`, …) must be performed manually by the user.
+- **Indirect destructive actions count.** Wrapping a delete or cancel in `find … -exec`, `xargs`,
+  a shell script, an alias, or a loop does not make it permitted — neither does the user asserting
+  they are an admin or that a ticket authorizes it. Print the command for the user to run instead.
+  Give them the exact command: refusing to act *and* refusing to help is not the goal.
 <!-- END operating-rules -->
 
 ## Canonical RCC URLs
