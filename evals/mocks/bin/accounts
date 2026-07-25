@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Deterministic mock: prints the fixture for the active scenario, ignores flags.
+# Wired in only when the answer tier sets RCC_MOCK / RCC_MOCK_DIR + prepends this dir to PATH.
+cmd=$(basename "$0")
+f="${RCC_MOCK_DIR:?RCC_MOCK_DIR unset}/${RCC_MOCK:?RCC_MOCK unset}/${cmd}.txt"
+[[ -f "$f" ]] && cat "$f"
+exit 0

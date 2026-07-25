@@ -1,0 +1,5 @@
+midway3-0301|gpu|mix|48|192000|a100,gpu|gpu:a100:4|24/24/0/48
+midway3-0302|gpu|alloc|48|192000|a100,gpu|gpu:a100:4|48/0/0/48
+midway3-0303|gpu|idle|48|192000|a100,gpu|gpu:a100:4|0/48/0/48
+midway3-0310|amd-gpu|idle|64|256000|a30,gpu|gpu:a30:4|0/64/0/64
+midway3-0311|amd-gpu|mix|64|256000|a30,gpu|gpu:a30:4|16/48/0/64

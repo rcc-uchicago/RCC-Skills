@@ -1,0 +1,4 @@
+caslake|up|36:00:00|137|idle|midway3-[0001-0137]
+gpu|up|36:00:00|3|mix|midway3-[0301-0303]
+amd-gpu|up|36:00:00|2|idle|midway3-[0310-0311]
+bigmem|up|36:00:00|1|idle|midway3-0500

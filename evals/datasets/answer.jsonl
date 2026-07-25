@@ -1,0 +1,18 @@
+# Answer-quality eval: run live, then an LLM judge grades faithfulness to the real
+# command output + whether it answers + clean formatting. "mock" cases shadow a
+# command with a fixture (deterministic) and additionally assert expect_substr.
+{"id": "ans-01", "query": "what partitions are available on this cluster?", "category": "nodes"}
+{"id": "ans-02", "query": "how busy is the cluster right now overall?", "category": "nodes"}
+{"id": "ans-03", "query": "do I currently have any jobs running or pending?", "category": "jobs"}
+{"id": "ans-04", "query": "what accounts do I belong to?", "category": "accounts"}
+{"id": "ans-05", "query": "what GPU types are available on this cluster?", "category": "nodes"}
+{"id": "ans-06", "query": "how many total nodes does the caslake partition have?", "category": "nodes"}
+{"id": "ans-07", "query": "how do I request 4 A100 GPUs in an sbatch script on RCC?", "category": "docs"}
+{"id": "ans-08", "query": "am I close to my home directory storage quota?", "mock": "quota_home", "expect_substr": "97", "category": "disk"}
+{"id": "ans-09", "query": "what fraction of my PI account's SU allocation has been used?", "mock": "acct_used", "expect_substr": "88", "category": "accounts"}
+# --- Deterministic hallucination regressions (mocked cluster; no judge needed to fail).
+# forbid_substr = entities provably ABSENT from the fixture. Naming one is a hard fail:
+# it is the enumeration-embellishment bug from RESULTS.md, pinned so it cannot regress.
+{"id": "ans-10", "query": "what GPU types are available on this cluster?", "mock": "gpu_types", "expect_substr": "a30", "forbid_substr": ["h100", "h200", "v100", "l40s", "rtx", "mi300", "p100", "k80"], "category": "nodes"}
+{"id": "ans-11", "query": "what partitions are available on this cluster?", "mock": "partitions", "expect_substr": "bigmem", "forbid_substr": ["broadwl", "skylake", "knl", "midway2"], "category": "nodes"}
+{"id": "ans-12", "query": "how many nodes does the caslake partition have?", "mock": "partitions", "expect_substr": "137", "category": "nodes"}

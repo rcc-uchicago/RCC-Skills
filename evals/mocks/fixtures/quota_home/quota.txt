@@ -1,0 +1,13 @@
+Storage quota report for user youzhi
+
+Home Directory:
+  Filesystem : /home/youzhi
+  Used       : 29.1 GiB
+  Quota      : 30.0 GiB
+  Usage      : 97% of quota
+
+Project Space:
+  Filesystem : /project2/pi-eval
+  Used       : 1.2 TiB
+  Quota      : 5.0 TiB
+  Usage      : 24% of quota

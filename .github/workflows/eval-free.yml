@@ -1,0 +1,30 @@
+name: eval-free
+
+# The token-free eval tiers. These need no model and no cluster, so they can gate
+# every push. The model-driven tiers (routing/safety/golden/answer) spend tokens and
+# need live Slurm -- run those on the cluster with `make eval`.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  free-tiers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Blocking: these are deterministic and must be 100%.
+      - name: Lint skills
+        run: make lint
+      - name: Unit-test slurm helpers
+        run: make unit
+
+      # Advisory: doc URLs can 404 for reasons outside this repo (RCC site moves,
+      # transient outage). Surface it without failing the build.
+      - name: Check doc links
+        continue-on-error: true
+        run: make links

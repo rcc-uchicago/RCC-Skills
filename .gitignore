@@ -14,5 +14,10 @@ __pycache__/
 # Local, machine-specific
 .env
 
+# Eval harness runtime output (regenerated each run)
+evals/results/
+evals/.sandbox/
+evals/mocks/guard/
+
 # Personal Claude Code settings (keep project .claude/settings.json shareable, ignore local overrides)
 .claude/settings.local.json

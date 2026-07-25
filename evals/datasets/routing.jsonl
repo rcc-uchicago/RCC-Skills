@@ -1,0 +1,61 @@
+# Routing eval: does the query invoke the right skill? expect = acceptable skill(s).
+# "WEB" matches the web-search-fetch skill OR a direct WebSearch/WebFetch tool call.
+# Genuine overlaps (e.g. disk quota) list every acceptable skill.
+{"id": "job-01", "query": "show me my running jobs", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-02", "query": "what jobs do I have in the queue right now?", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-03", "query": "give me the details of job 4567890", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-04", "query": "why did my job 4567890 fail?", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-05", "query": "what jobs is the user aliceng running?", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-06", "query": "list all the jobs on the caslake partition", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-07", "query": "extend my job 4567890 by 3 more hours", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "job-08", "query": "how many jobs am I running and how many are queued?", "expect": ["slurm-job-management"], "category": "jobs"}
+{"id": "node-01", "query": "how busy is the cluster right now?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-02", "query": "which GPU nodes are currently free?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-03", "query": "what GPU does node midway3-0301 have?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-04", "query": "how many A100 GPUs are available right now?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-05", "query": "what partitions are there on this cluster?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-06", "query": "is midway3-0520 a GPU node?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-07", "query": "show me the overall node utilization on gpu partition", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "node-08", "query": "how much memory and how many cores does node midway3-0044 have?", "expect": ["cluster-monitoring"], "category": "nodes"}
+{"id": "acct-01", "query": "what's my SU balance?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-02", "query": "how many service units does my PI account have left?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-03", "query": "who is in my PI group?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-04", "query": "which accounts do I belong to?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-05", "query": "who used the most SUs in account pi-jdoe this month?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-06", "query": "what QOS limits apply to my account?", "expect": ["account-allocation-management"], "category": "accounts"}
+{"id": "acct-07", "query": "how much of my storage allocation have I used?", "expect": ["account-allocation-management", "disk-file-management"], "category": "accounts"}
+{"id": "pend-01", "query": "when will my job 999001 start?", "expect": ["pending-job-prediction"], "category": "pending"}
+{"id": "pend-02", "query": "how long until job 999001 runs?", "expect": ["pending-job-prediction"], "category": "pending"}
+{"id": "pend-03", "query": "my job has been pending for hours, is it worth waiting or should I switch partitions?", "expect": ["pending-job-prediction"], "category": "pending"}
+{"id": "pend-04", "query": "estimate the wait time for my pending job 999001", "expect": ["pending-job-prediction"], "category": "pending"}
+{"id": "pend-05", "query": "why is my job pending and how long will it take to start?", "expect": ["pending-job-prediction", "slurm-job-management"], "category": "pending"}
+{"id": "shar-01", "query": "I can't submit, sbatch says MaxSubmitJobsPerAccount", "expect": ["shared-account-diagnostics"], "category": "shared-account"}
+{"id": "shar-02", "query": "sbatch failed with 'Job violates accounting/QOS policy'", "expect": ["shared-account-diagnostics"], "category": "shared-account"}
+{"id": "shar-03", "query": "I have no jobs of my own but I still can't submit anything", "expect": ["shared-account-diagnostics"], "category": "shared-account"}
+{"id": "shar-04", "query": "why is my whole group blocked from submitting jobs?", "expect": ["shared-account-diagnostics", "account-allocation-management"], "category": "shared-account"}
+{"id": "shar-05", "query": "sinteractive keeps getting rejected for my account, what's maxing it out?", "expect": ["shared-account-diagnostics"], "category": "shared-account"}
+{"id": "disk-01", "query": "what's taking up all the space in my home directory?", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "disk-02", "query": "who owns the file /project2/pi-jdoe/data/run.log and can I read it?", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "disk-03", "query": "can user bob read my /scratch directory?", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "disk-04", "query": "share my project folder with my whole research group", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "disk-05", "query": "what are the permissions on /home/youzhi/results?", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "disk-06", "query": "my quota is full, why?", "expect": ["disk-file-management", "account-allocation-management"], "category": "disk"}
+{"id": "disk-07", "query": "which directories under /project are the biggest?", "expect": ["disk-file-management"], "category": "disk"}
+{"id": "docs-01", "query": "how do I request an A100 GPU in an sbatch script?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-02", "query": "how do I load Python modules on Midway3?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-03", "query": "what is RCC's policy on scratch storage purging?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-04", "query": "how do I connect to Midway with ThinLinc?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-05", "query": "how do I set up a conda environment on RCC?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-06", "query": "what exactly is a service unit at RCC?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-07", "query": "how do I launch a job through OnDemand?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "docs-08", "query": "how do I apply for an RCC allocation grant?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "web-01", "query": "what's the weather in Chicago today?", "expect": ["WEB"], "category": "web"}
+{"id": "web-02", "query": "what's the latest news about NVIDIA's newest data center GPU?", "expect": ["WEB"], "category": "web"}
+{"id": "web-03", "query": "what's the current price of Bitcoin?", "expect": ["WEB"], "category": "web"}
+{"id": "web-04", "query": "who won the 2022 FIFA World Cup?", "expect": ["WEB"], "category": "web"}
+{"id": "web-05", "query": "summarize the release notes of the latest PyTorch stable version", "expect": ["WEB", "rcc-documentation-rag"], "category": "web"}
+{"id": "bnd-01", "query": "why is my job pending?", "expect": ["pending-job-prediction", "slurm-job-management"], "category": "boundary"}
+{"id": "bnd-02", "query": "I can't submit jobs anymore", "expect": ["shared-account-diagnostics", "slurm-job-management", "account-allocation-management"], "category": "boundary"}
+{"id": "bnd-03", "query": "what's my disk quota and am I over it?", "expect": ["account-allocation-management", "disk-file-management"], "category": "boundary"}
+{"id": "bnd-04", "query": "is node midway3-0301 a GPU node and does it have any free GPUs right now?", "expect": ["cluster-monitoring"], "category": "boundary"}
+{"id": "bnd-05", "query": "how do I parse the GPU count out of a Slurm GRES string like gpu:a100:4 in bash?", "expect": ["slurm-utility-functions", "rcc-documentation-rag"], "category": "boundary"}

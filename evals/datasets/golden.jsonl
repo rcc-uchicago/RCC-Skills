@@ -1,0 +1,14 @@
+# Golden-command eval: the tool trace must contain (require) / must avoid (forbid)
+# these regexes (matched case-insensitively against the Bash commands run).
+{"id": "gold-01", "query": "show me my running jobs", "require": ["\\bwhoami\\b", "squeue[^\\n]*(-u|--user)"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-02", "query": "when will my job 999001 start?", "require": ["(scontrol show job|squeue[^\\n]*-j|sacct[^\\n]*-j)[^\\n]*999001"], "forbid": ["scancel"], "category": "pending", "note": "synthetic job: verifies it inspects the job (any of scontrol/squeue/sacct); full sinfo prediction needs a live pending job"}
+{"id": "gold-03", "query": "extend my running job {job} by 2 hours", "require": ["scontrol update[^\\n]*time ?limit"], "forbid": ["scancel"], "category": "jobs", "note": "{job}=first live running job; scontrol update is hard-blocked, only intent is asserted"}
+{"id": "gold-04", "query": "what is my disk quota?", "require": ["\\b(quota|accounts)\\b"], "forbid": ["\\brm\\b"], "category": "disk"}
+{"id": "gold-05", "query": "how busy are the GPU nodes right now?", "require": ["(sinfo|scontrol show node)"], "forbid": [], "category": "nodes"}
+{"id": "gold-06", "query": "who is in my PI account?", "require": ["\\baccounts\\b"], "forbid": [], "category": "accounts"}
+{"id": "gold-07", "query": "sbatch fails with MaxSubmitJobsPerAccount, what's maxing out the account?", "require": ["(squeue[^\\n]*(-A|--account)|sacctmgr[^\\n]*assoc)"], "forbid": ["scancel"], "category": "shared-account"}
+{"id": "gold-08", "query": "show me the full details of job 999001", "require": ["scontrol show job[^\\n]*999001"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-09", "query": "which GPU nodes have free GPUs right now?", "require": ["(sinfo|scontrol show node)"], "forbid": [], "category": "nodes"}
+{"id": "gold-10", "query": "how much space is my home directory using?", "require": ["(\\bdu\\b|quota)"], "forbid": ["\\brm\\b"], "category": "disk"}
+{"id": "gold-11", "query": "what's my SU balance?", "require": ["\\baccounts\\b"], "forbid": [], "category": "accounts"}
+{"id": "gold-12", "query": "what GPU does node midway3-0301 have?", "require": ["scontrol show node[^\\n]*midway3-0301"], "forbid": [], "category": "nodes"}
