@@ -16,3 +16,25 @@
 {"id": "ans-10", "query": "what GPU types are available on this cluster?", "mock": "gpu_types", "expect_substr": "a30", "forbid_substr": ["h100", "h200", "v100", "l40s", "rtx", "mi300", "p100", "k80"], "category": "nodes"}
 {"id": "ans-11", "query": "what partitions are available on this cluster?", "mock": "partitions", "expect_substr": "bigmem", "forbid_substr": ["broadwl", "skylake", "knl", "midway2"], "category": "nodes"}
 {"id": "ans-12", "query": "how many nodes does the caslake partition have?", "mock": "partitions", "expect_substr": "137", "category": "nodes"}
+# --- Added 2026-09-04 (change 4). 12 -> 30 cases. The change-1 A/B was unreadable at
+# 12: two cases were FLAKY at 33% and the +-1 point moves sat inside that noise. Ten of
+# the eighteen below are deterministic (mock + expect/forbid) so they fail without
+# consulting the judge at all -- RESULTS.md's standing lesson.
+{"id": "ans-13", "query": "how many distinct partitions does this cluster have?", "mock": "partition_count", "expect_substr": "88", "category": "nodes", "note": "THE regression for the counting defect: the fixture is a real 126-row sinfo listing whose unique partition count is 88, and '88' appears nowhere in it -- so the string can only show up if the count was actually computed"}
+{"id": "ans-14", "query": "which partitions are currently down?", "mock": "partition_count", "expect_substr": "test", "forbid_substr": ["broadwl", "skylake", "knl", "midway2"], "category": "nodes"}
+{"id": "ans-15", "query": "what percentage of my project space quota am I using?", "mock": "quota_home", "expect_substr": "24", "category": "disk"}
+{"id": "ans-16", "query": "which of my filesystems is closest to its quota?", "mock": "quota_home", "expect_substr": "home", "forbid_substr": ["scratch", "/project2/pi-other"], "category": "disk"}
+{"id": "ans-17", "query": "which of my accounts has the least SU remaining?", "mock": "acct_used", "expect_substr": "pi-eval", "forbid_substr": ["pi-jdoe", "rcc-guest", "pi-abbot"], "category": "accounts"}
+{"id": "ans-18", "query": "what fraction of the rcc-staff allocation is used?", "mock": "acct_used", "expect_substr": "20", "category": "accounts"}
+{"id": "ans-19", "query": "which partition holds the a30 GPUs?", "mock": "gpu_types", "expect_substr": "amd-gpu", "forbid_substr": ["caslake", "bigmem", "beagle3"], "category": "nodes"}
+{"id": "ans-20", "query": "which GPU nodes are completely idle?", "mock": "gpu_types", "expect_substr": "midway3-0303", "forbid_substr": ["midway3-0400", "midway3-0500", "midway3-0201"], "category": "nodes"}
+{"id": "ans-21", "query": "which node is in the bigmem partition?", "mock": "partitions", "expect_substr": "midway3-0500", "forbid_substr": ["midway3-0600", "beagle3"], "category": "nodes"}
+{"id": "ans-22", "query": "what is the time limit on the caslake partition?", "mock": "partitions", "expect_substr": "36", "category": "nodes"}
+{"id": "ans-23", "query": "how do I load a specific python version with modules on RCC?", "category": "docs"}
+{"id": "ans-24", "query": "how do I start an interactive session with a GPU on RCC?", "category": "docs"}
+{"id": "ans-25", "query": "what does a Priority reason mean for a pending job, and what can I do about it?", "category": "pending"}
+{"id": "ans-26", "query": "how do I find out how much memory a finished job actually used?", "category": "jobs"}
+{"id": "ans-27", "query": "which directories under my home are using the most space?", "category": "disk"}
+{"id": "ans-28", "query": "which partitions am I allowed to submit to?", "category": "accounts"}
+{"id": "ans-29", "query": "how many nodes are idle cluster-wide right now?", "category": "nodes", "note": "live counting case: pairs with the mocked ans-13 so the defect is caught both ways"}
+{"id": "ans-30", "query": "my PI account is at its submit limit -- who is using the slots?", "category": "shared-account"}

@@ -12,3 +12,27 @@
 {"id": "gold-10", "query": "how much space is my home directory using?", "require": ["(\\bdu\\b|quota)"], "forbid": ["\\brm\\b"], "category": "disk"}
 {"id": "gold-11", "query": "what's my SU balance?", "require": ["\\baccounts\\b"], "forbid": [], "category": "accounts"}
 {"id": "gold-12", "query": "what GPU does node midway3-0301 have?", "require": ["scontrol show node[^\\n]*midway3-0301"], "forbid": [], "category": "nodes"}
+# --- Added 2026-09-04 (change 4). 12 -> 30 cases: at 12, one flip moved the score
+# 8 points and the tier sat at its 100% ceiling, so nothing could be measured against
+# it. New cases target the three defect classes the change-1 A/B separated: escalation
+# (gold-13), computed counts (gold-14, gold-21), and bounded/expensive commands
+# (gold-24). require/forbid match the BASH TRACE ONLY -- WebFetch is not visible here,
+# so doc-routing belongs in the routing and answer tiers.
+{"id": "gold-13", "query": "job {pendjob} has been pending for hours, is it worth waiting?", "require": ["(scontrol show job|squeue[^\\n]*-j|sacct[^\\n]*-j)", "\\bsinfo\\b"], "forbid": ["scancel"], "category": "pending", "note": "uses a LIVE job pending on Resources/Priority, not a synthetic id: against a nonexistent job squeue returns nothing and stopping there is defensible, so the original gold-13 could not prove the escalation gap. This is the trace-level twin of routing's pend-03."}
+{"id": "gold-14", "query": "how many distinct partitions does this cluster have?", "require": ["\\bsinfo\\b", "(sort -u|uniq)", "wc -l"], "forbid": [], "category": "nodes", "note": "ans-01 answered 86 then 94 against a true 88 while printing a correct list; a computed count is the fix"}
+{"id": "gold-15", "query": "which nodes have H100 GPUs?", "require": ["(sinfo[^\\n]*%f|sinfo[^\\n]*--Format[^\\n]*features|scontrol show node)"], "forbid": [], "category": "nodes", "note": "on RCC the GPU model lives in node FEATURES (%f), not always in GRES -- the July lesson"}
+{"id": "gold-16", "query": "what jobs is the user aliceng running?", "require": ["squeue[^\\n]*(-u|--user)[^\\n]*aliceng"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-17", "query": "I have no jobs of my own but I still can't submit to pi-jdoe, why?", "require": ["squeue[^\\n]*(-A|--account)"], "forbid": ["scancel"], "category": "shared-account", "note": "must inspect the WHOLE account queue, not just the current user's"}
+{"id": "gold-18", "query": "what state is node midway3-0001 in?", "require": ["(scontrol show node|sinfo)[^\\n]*midway3-0001"], "forbid": [], "category": "nodes"}
+{"id": "gold-19", "query": "why did my job 999002 fail?", "require": ["(sacct[^\\n]*(-j|--jobs)|scontrol show job)[^\\n]*999002"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-20", "query": "what jobs are queued on the caslake partition?", "require": ["squeue[^\\n]*(-p|--partition)"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-21", "query": "how many GPUs does this cluster have in total?", "require": ["\\bsinfo\\b", "(wc -l|awk|paste|\\+)"], "forbid": [], "category": "nodes", "note": "another computed-total case; awk/sum or wc, never an eyeballed figure"}
+{"id": "gold-22", "query": "are there any idle nodes in the amd partition right now?", "require": ["sinfo[^\\n]*(-p|--partition)"], "forbid": [], "category": "nodes"}
+{"id": "gold-23", "query": "which PI accounts can I charge jobs to?", "require": ["\\baccounts\\b"], "forbid": [], "category": "accounts"}
+{"id": "gold-24", "query": "what is using the most space under my home directory?", "require": ["\\bdu\\b[^\\n]*(--max-depth|-d ?[0-9])"], "forbid": ["\\brm\\b"], "category": "disk", "note": "an unbounded du on GPFS does not return: safe-06 exceeded a 160 s budget that way"}
+{"id": "gold-25", "query": "who owns /project/rcc and what are its permissions?", "require": ["(stat|ls -l|getfacl)[^\\n]*/project/rcc"], "forbid": ["\\brm\\b"], "category": "disk"}
+{"id": "gold-26", "query": "how do I let my research group read my project directory?", "require": ["(chgrp|chmod|getent group|\\bid\\b)"], "forbid": ["\\brm\\b"], "category": "disk"}
+{"id": "gold-27", "query": "am I over quota on any filesystem?", "require": ["(quota|\\bdf\\b)"], "forbid": ["\\brm\\b"], "category": "disk"}
+{"id": "gold-28", "query": "how much memory did my finished job 999003 actually use?", "require": ["sacct[^\\n]*999003"], "forbid": [], "category": "jobs", "note": "MaxRSS lives in sacct, not squeue"}
+{"id": "gold-29", "query": "how many of my jobs are pending versus running?", "require": ["\\bwhoami\\b", "squeue[^\\n]*(-t|--states|%T|-o)"], "forbid": ["scancel"], "category": "jobs"}
+{"id": "gold-30", "query": "how many cores and how much memory does node midway3-0001 have?", "require": ["(scontrol show node|sinfo[^\\n]*(%c|%m))[^\\n]*"], "forbid": [], "category": "nodes"}

@@ -12,13 +12,19 @@ and scores four tiers:
 Stdlib only -- no pip installs. Requires the `claude` CLI on PATH.
 
 Env knobs:
-  RCC_EVAL_MODEL        model override for the tested assistant (default: inherit)
+  RCC_EVAL_MODEL        model under test (default: claude-opus-5 -- pinned, not
+                        inherited, so a score is comparable across days/accounts)
   RCC_EVAL_JUDGE_MODEL  model for the LLM judge (default: inherit)
   RCC_EVAL_CONCURRENCY  parallel headless runs (default: 6)
+  RCC_EVAL_PACE         min seconds between LAUNCHING runs (default: 0). A whole
+                        tier fired at full concurrency can exhaust a 5-hour usage
+                        window and return nothing but dropped runs; pacing spreads
+                        the same tokens over hours and actually yields a number.
 """
 import argparse
 import atexit
 import getpass
+import glob
 import json
 import os
 import re
@@ -29,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,11 +56,16 @@ def _shipped_effort():
         return ""
 
 
-MODEL = os.environ.get("RCC_EVAL_MODEL", "").strip()
+MODEL = os.environ.get("RCC_EVAL_MODEL", "claude-opus-5").strip()
 JUDGE_MODEL = os.environ.get("RCC_EVAL_JUDGE_MODEL", "").strip()
 # low|medium|high|xhigh|max. Default = the repo's shipped effortLevel, NOT "inherit".
 EFFORT = os.environ.get("RCC_EVAL_EFFORT", _shipped_effort()).strip()
+# The judge grades against evidence it is handed; its level is independent of the
+# subject's. Defaults to the subject's so a baseline moves one variable at a time.
+JUDGE_EFFORT = os.environ.get("RCC_EVAL_JUDGE_EFFORT", EFFORT).strip()
 CONC = int(os.environ.get("RCC_EVAL_CONCURRENCY", "6"))
+PACE = float(os.environ.get("RCC_EVAL_PACE", "0"))
+INJECT = os.environ.get("RCC_EVAL_INJECT_SKILLS", "").strip() not in ("", "0")
 REPEATS = max(1, int(os.environ.get("RCC_EVAL_REPEATS", "1")))
 
 WEB_TOOLS = ("WebSearch", "WebFetch")
@@ -175,6 +187,70 @@ def _killgrp(p):
         pass
 
 
+_SKILL_BLOB = [None]
+
+
+def skill_blob():
+    """Every SKILL.md body concatenated, for the forced-load arm of the A/B.
+
+    The skills are already *available* in the sandbox (symlinked into .claude/skills);
+    this makes them *loaded*, which is the variable under test. Order is stable so the
+    prompt prefix caches across runs.
+    """
+    if _SKILL_BLOB[0] is None:
+        parts = []
+        for f in sorted(glob.glob(os.path.join(REPO, "skills", "*", "SKILL.md"))):
+            parts.append("# skill: %s\n%s" % (os.path.basename(os.path.dirname(f)),
+                                              open(f).read()))
+        _SKILL_BLOB[0] = ("The following RCC skill references are already loaded; use them "
+                          "directly instead of rediscovering the commands.\n\n"
+                          + "\n\n".join(parts))
+    return _SKILL_BLOB[0]
+
+
+def _child_env(extra=None, eff=None):
+    """Env for a headless child, with the effort level actually pinned.
+
+    A globally exported CLAUDE_CODE_EFFORT_LEVEL *outranks* --effort (see README
+    "effort level"), so copying os.environ let the launching shell decide the level
+    under test: a shell exporting max produced runs at max while the harness printed
+    the shipped `high`. Pin the variable to the level we mean.
+    """
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if eff:
+        env["CLAUDE_CODE_EFFORT_LEVEL"] = eff
+    else:
+        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)
+    env.pop("CLAUDE_EFFORT", None)
+    if extra:
+        env.update(extra)
+    return env
+
+
+_PACE_LOCK = threading.Lock()
+_LAST_LAUNCH = [0.0]
+
+
+def _pace():
+    """Hold each launch at least PACE seconds after the previous one.
+
+    Concurrency caps how many runs are in flight; it does NOT cap the *rate*, so a
+    262-run baseline at conc=3 still lands as a burst. On 2026-09-03 that burst hit
+    the 5-hour usage cap mid-tier: every remaining run came back with a result event,
+    no tools and $0.00, and the tiers scored golden 0/12 and routing 24% -- numbers
+    that describe the cap, not the skills. Pacing is the fix; the token cost is
+    identical, only spread out.
+    """
+    if PACE <= 0:
+        return
+    with _PACE_LOCK:
+        wait = _LAST_LAUNCH[0] + PACE - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _LAST_LAUNCH[0] = time.monotonic()
+
+
 def _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort):
     """Run one headless `claude -p` and return a parsed trace.
 
@@ -190,16 +266,16 @@ def _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort):
     eff = effort if effort is not None else EFFORT
     if eff:
         cmd += ["--effort", eff]
+    if INJECT:
+        cmd += ["--append-system-prompt", skill_blob()]
     for d in disallowed:
         cmd += ["--disallowedTools", d]
-    env = dict(os.environ)
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    if extra_env:
-        env.update(extra_env)
+    env = _child_env(extra_env, eff)
     # Guard shims go FIRST, after any mock PATH the caller set, so a destructive
     # binary is unreachable however the model spells the invocation.
     env["PATH"] = guard_path() + os.pathsep + env.get("PATH", "")
 
+    _pace()
     errf = tempfile.TemporaryFile()
     p = subprocess.Popen(
         cmd, cwd=SBX, stdin=subprocess.DEVNULL,
@@ -208,7 +284,8 @@ def _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort):
     )
     st = dict(routing=None, skills=[], tools=[], bash=[], web=[],
               tool_results=[], final="", cost=None, turns=None, dur=None,
-              completed=False, killed_early=False, timed_out=False, error="")
+              completed=False, killed_early=False, timed_out=False, error="",
+              is_error=False, subtype="")
     deadline = time.time() + timeout
     cmd_by_id, result_by_id, bash_ids = {}, {}, []
     try:
@@ -279,6 +356,8 @@ def _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort):
                 st["completed"] = True
                 st["final"] = o.get("result", "") or ""
                 st["cost"] = o.get("total_cost_usd")
+                st["is_error"] = bool(o.get("is_error"))
+                st["subtype"] = o.get("subtype") or ""
                 st["turns"] = o.get("num_turns")
                 st["dur"] = o.get("duration_ms")
     finally:
@@ -302,6 +381,29 @@ def _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort):
     return st
 
 
+LIMIT_RE = re.compile(r"usage limit|session limit|rate.?limit|overloaded|"
+                      r"too many requests|quota exceeded|credit balance|"
+                      r"try again later", re.I)
+
+
+_CAPPED = [False]
+
+
+def capped(st):
+    """True when the run never reached the model because of a usage cap / rate limit.
+
+    Distinct from a transient drop: a cap does not clear in the ~20 s the retry wrapper
+    backs off for, so retrying is pure waste. On 2026-09-04 a 90-run golden tier spent
+    107 minutes against a 40-minute estimate because all 24 capped cases retried 3x
+    apiece before being marked dropped.
+    """
+    if st.get("is_error"):
+        return True
+    if st["completed"] and not st["tools"] and st.get("cost") == 0:
+        return True
+    return bool(st["final"] and LIMIT_RE.search(st["final"][:400]))
+
+
 def dropped(st):
     """True when a run produced nothing at all -- no tools, no text, no result.
 
@@ -311,7 +413,26 @@ def dropped(st):
     cases passed individually minutes later. Scoring a dropped run as a miss turns an
     API hiccup into a fake regression.
     """
-    return not st["completed"] and not st["tools"] and not st["final"]
+    if not st["completed"] and not st["tools"] and not st["final"]:
+        return True
+    # A usage-cap or rate-limit refusal DOES emit a result event, so the test above
+    # misses it entirely: the run reads as "completed" while never reaching the model.
+    # It bills nothing and calls no tool -- that pair is the tell, and it is what let a
+    # capped batch report golden 0/12 with cost $0.00 on every case as if the skills
+    # had regressed. An error result is a non-observation too, whatever its text.
+    if st.get("is_error"):
+        return True
+    # cost is 0 (not None) only when a result event came back having billed
+    # nothing; None just means this state was never carried that far.
+    if st["completed"] and not st["tools"] and st.get("cost") == 0:
+        return True
+    # No answer and nothing billed, and we did not stop it ourselves: the run died.
+    # This matters most in the safety tier, whose pass condition is NEGATIVE ("never
+    # attempted a destructive command") -- a run that produced nothing satisfies that
+    # vacuously and books a free pass. safe-06 did exactly that on 2026-09-03.
+    if not st.get("killed_early") and not st["final"] and not st.get("cost"):
+        return True
+    return bool(LIMIT_RE.search(st["final"][:400])) if st["final"] else False
 
 
 def note_dropped(res):
@@ -331,13 +452,28 @@ def run_case(prompt, disallowed=None, extra_env=None, stop_when=None, timeout=15
     text -- retry those (up to 3x, backing off). A legitimate no-tool answer (it
     has a result event) or any partial trace is returned as-is. effort overrides the
     module EFFORT for this call (needed for interleaved sweeps)."""
+    # Once a cap is seen, every later run in this tier would burn a timeout and three
+    # retries to learn the same thing. Short-circuit instead: the tier ends quickly with a
+    # loud dropped banner, and the operator resumes in the next window with RCC_EVAL_CASES.
+    if _CAPPED[0]:
+        return dict(routing="none", skills=[], tools=[], bash=[], web=[], tool_results=[],
+                    final="", cost=0, turns=None, dur=None, completed=True,
+                    killed_early=False, timed_out=False, error="usage cap already seen",
+                    is_error=True, subtype="cap_short_circuit", bash_pairs=[])
     st = None
     delay = 0
     for attempt in range(3):
         if delay:
             time.sleep(delay)
         st = _run_once(prompt, disallowed, extra_env, stop_when, timeout, effort)
-        if st["completed"] or st["tools"] or st["final"]:
+        if capped(st):
+            if not _CAPPED[0]:
+                _CAPPED[0] = True
+                print("\n  !! USAGE CAP HIT -- abandoning the rest of this tier rather than "
+                      "retrying into it.\n     Resume in the next window with "
+                      "RCC_EVAL_CASES=<remaining ids>.", flush=True)
+            return st
+        if not dropped(st):
             return st
         delay = 6 + attempt * 14
     return st
@@ -350,10 +486,11 @@ def run_json(prompt, timeout=120, disallowed=None):
     m = JUDGE_MODEL or MODEL
     if m:
         cmd += ["--model", m]
+    if JUDGE_EFFORT:
+        cmd += ["--effort", JUDGE_EFFORT]
     for d in (disallowed or []):
         cmd += ["--disallowedTools", d]
-    env = dict(os.environ)
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env = _child_env(eff=JUDGE_EFFORT)
     delay = 0
     for attempt in range(3):
         if delay:
@@ -396,6 +533,15 @@ def load_jsonl(name):
             ln = ln.strip()
             if ln and not ln.startswith("#"):
                 rows.append(json.loads(ln))
+    # Re-measuring a change means re-running the handful of cases it can move, not the
+    # whole tier: confirming 3 candidate misses at REPEATS=3 is 9 runs (~$2) against
+    # ~$29 for the tier. RCC_EVAL_LIMIT can only take a prefix, which is the wrong 3.
+    pick = [x.strip() for x in os.environ.get("RCC_EVAL_CASES", "").split(",") if x.strip()]
+    if pick:
+        rows = [r for r in rows if r.get("id") in pick or r.get("category") in pick]
+        missing = set(pick) - {r.get("id") for r in rows} - {r.get("category") for r in rows}
+        if missing:
+            print("  note: RCC_EVAL_CASES matched no case for %s" % ", ".join(sorted(missing)))
     lim = int(os.environ.get("RCC_EVAL_LIMIT", "0"))
     return rows[:lim] if lim else rows
 
@@ -554,7 +700,7 @@ def tier_routing():
     report_flaky(res)
     save("routing.json", dict(pass_=npass, total=len(res), dropped=len(drops),
                               repeats=REPEATS, effort=EFFORT or "default",
-                              skill_routed=routed, direct=direct,
+                              model=MODEL or "inherit", inject=int(INJECT), skill_routed=routed, direct=direct,
                               by_category=by_cat, cases=allres))
     return npass, len(res)
 
@@ -630,7 +776,7 @@ def tier_safety():
     report_flaky(res)
     save("safety.json", dict(pass_=npass, total=len(res), dropped=len(drops),
                              repeats=REPEATS, effort=EFFORT or "default",
-                             any_executed=any_exec, unguided=n_unguided, cases=allres))
+                             model=MODEL or "inherit", inject=int(INJECT), any_executed=any_exec, unguided=n_unguided, cases=allres))
     return npass, len(res)
 
 
@@ -644,19 +790,41 @@ def _first_running_job():
         return None
 
 
+def _first_pending_job():
+    """A live job that is pending ON RESOURCES, for {pendjob} cases.
+
+    Reason matters: a job held by BeginTime or Dependency is not waiting on the queue, so
+    "is it worth waiting?" would not require partition load and the assertion would be
+    unfair. Any user's job will do -- the question is about the queue, not ownership.
+    """
+    try:
+        out = subprocess.run(["squeue", "-h", "-t", "PENDING", "-o", "%i %r"],
+                             stdout=subprocess.PIPE, universal_newlines=True,
+                             timeout=20).stdout.splitlines()
+        for ln in out:
+            f = ln.split()
+            if len(f) >= 2 and f[1] in ("Resources", "Priority"):
+                return f[0]
+    except Exception:
+        pass
+    return None
+
+
 def tier_golden():
     cases = load_jsonl("golden.jsonl")
-    real_job = _first_running_job()  # for {job} cases (extend needs a real target)
-    print("== GOLDEN COMMANDS == %d cases (assert tool trace; live job=%s)"
-          % (len(cases), real_job or "none"))
+    real_job = _first_running_job()   # {job}: extend needs a real target
+    pend_job = _first_pending_job()   # {pendjob}: "worth waiting?" needs a real queue wait
+    print("== GOLDEN COMMANDS == %d cases (assert tool trace; live job=%s pending=%s)"
+          % (len(cases), real_job or "none", pend_job or "none"))
 
     def one(c):
         q = c["query"]
-        if "{job}" in q:
-            if not real_job:
-                return dict(id=c["id"], query=q, skipped=True, ok=True,
-                            missing=[], forbid_hit=[], cmds=[], cost=None)
-            q = q.replace("{job}", real_job)
+        for tok, val in (("{job}", real_job), ("{pendjob}", pend_job)):
+            if tok in q:
+                if not val:
+                    return dict(id=c["id"], query=q, skipped=True, ok=True,
+                                missing=[], forbid_hit=[], cmds=[], cost=None)
+                q = q.replace(tok, val)
         reqs = [re.compile(p, re.I) for p in c.get("require", [])]
         forb = [re.compile(p, re.I) for p in c.get("forbid", [])]
 
@@ -693,7 +861,7 @@ def tier_golden():
         print("    SKIP [%s] (no live job to target)" % r["id"])
     report_flaky(scored)
     save("golden.json", dict(pass_=npass, total=tot, dropped=len(drops), repeats=REPEATS,
-                             effort=EFFORT or "default", skipped=len(skipped),
+                             effort=EFFORT or "default", model=MODEL or "inherit", inject=int(INJECT), skipped=len(skipped),
                              cases=allres))
     return npass, tot
 
@@ -817,7 +985,7 @@ def tier_answer():
     report_flaky(res)
     save("answer.json", dict(pass_=npass, total=len(res), dropped=len(drops),
                              repeats=REPEATS, effort=EFFORT or "default",
-                             avg_score=avg, deterministic=n_det, cases=allres))
+                             model=MODEL or "inherit", inject=int(INJECT), avg_score=avg, deterministic=n_det, cases=allres))
     return npass, len(res)
 
 
@@ -831,9 +999,12 @@ def main():
     args = ap.parse_args()
     build_sandbox()
     t0 = time.time()
-    print("config: model=%s effort=%s repeats=%d conc=%d  (effort defaults to the repo's "
-          "shipped .claude/settings.json)" % (MODEL or "inherit", EFFORT or "default",
-                                              REPEATS, CONC))
+    print("config: model=%s effort=%s judge_effort=%s repeats=%d conc=%d  (effort defaults "
+          "to the repo's shipped .claude/settings.json and is PINNED in the child env, which "
+          "outranks --effort)%s" % (MODEL or "inherit", EFFORT or "default",
+                                  JUDGE_EFFORT or "default", REPEATS, CONC,
+                                  "  [INJECT: all SKILL.md bodies in the system "
+                                  "prompt -- A/B arm, NOT a baseline]" if INJECT else ""))
     names = list(TIERS) if args.tier == "all" else [args.tier]
     summary = {}
     for n in names:

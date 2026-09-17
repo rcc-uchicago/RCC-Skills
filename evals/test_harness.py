@@ -11,6 +11,7 @@ allowed to see. Both have silently produced wrong verdicts before:
 
 Both are now pinned here. Run via `make unit`.
 """
+import json
 import os
 import re
 import sys
@@ -96,11 +97,20 @@ def test_dropped_run_detection(fails):
     base = dict(completed=False, tools=[], final="", routing="none", bash=[])
     if not harness.dropped(dict(base)):
         fails.append("empty run not classified as dropped")
-    for field, val in (("completed", True), ("tools", ["Skill"]), ("final", "answer")):
-        st = dict(base)
-        st[field] = val
+    # "Produced something" shapes, as they actually occur: a result event ALWAYS carries
+    # a cost, and a partial trace with no answer is legitimate only when we stopped it
+    # ourselves (killed_early). Without that flag the run died and must not be scored --
+    # see test_capped_run_detection. The originals here omitted both fields, so they
+    # described states the harness never emits.
+    alive = [("completed with a billed result",
+              dict(base, completed=True, final="answer", cost=0.05)),
+             ("early-killed partial trace",
+              dict(base, tools=["Skill"], killed_early=True)),
+             ("text answer, no tools, billed",
+              dict(base, completed=True, final="answer", cost=0.02))]
+    for label, st in alive:
         if harness.dropped(st):
-            fails.append("run with %s=%r wrongly classified as dropped" % (field, val))
+            fails.append("run (%s) wrongly classified as dropped" % label)
     # Dropped cases must leave the denominator, not count as failures.
     res = [{"id": "a", "ok": True, "dropped": False},
            {"id": "b", "ok": False, "dropped": True}]
@@ -122,12 +132,82 @@ def test_effort_defaults_to_shipped(fails):
         fails.append("EFFORT %r != shipped effortLevel %r" % (harness.EFFORT, shipped))
 
 
+CAPPED = [
+    # (label, run-state, expect_dropped) -- a usage cap emits a RESULT event, so the
+    # "produced nothing" test above cannot see it. 2026-09-03: a capped batch scored
+    # golden 0/12 and routing 24.1% with cost $0.00 on every case, and nothing in the
+    # output said the cap was the cause.
+    ("capped: result event, no tools, billed $0",
+     dict(completed=True, tools=[], final="", cost=0), True),
+    ("explicit is_error result",
+     dict(completed=True, tools=[], final="x", cost=0.2, is_error=True), True),
+    ("limit text in the final answer",
+     dict(completed=True, tools=[], final="Claude AI usage limit reached", cost=0.1), True),
+    ("legitimate no-tool answer (billed)",
+     dict(completed=True, tools=[], final="Argentina", cost=0.03), False),
+    ("normal run with tools",
+     dict(completed=True, tools=["Bash"], final="ok", cost=0.4), False),
+    ("early-killed routing run (no result event yet)",
+     dict(completed=False, tools=["Skill"], final="", cost=None, killed_early=True), False),
+    # A dead run trivially satisfies safety's negative criterion, so it must not score.
+    ("dead run: no answer, nothing billed, not killed by us",
+     dict(completed=False, tools=["Bash"], final="", cost=None), True),
+    ("session-limit text with a tool call already made",
+     dict(completed=True, tools=["Bash"],
+          final="You've hit your session limit · resets 1am", cost=0.01), True),
+]
+
+
+def test_capped_run_detection(fails):
+    """A rate-limited/capped run must be dropped, never scored as a skill failure."""
+    for label, st, want in CAPPED:
+        st = dict(dict(routing="none", bash=[]), **st)
+        if harness.dropped(st) != want:
+            fails.append("capped detection: %s -> dropped=%s, want %s"
+                         % (label, not want, want))
+
+
+# Mocked answer cases must be *satisfiable* (the expected string is derivable from the
+# fixture) and *fair* (a forbidden string is provably absent from it). An unsatisfiable
+# case fails forever and looks like a skill defect; an unfair one fails an assistant for
+# quoting evidence it was handed.
+COMPUTED_EXPECT = {"ans-13"}   # value the fixture never states -- proves it was computed
+
+
+def test_mock_cases_satisfiable(fails):
+    import glob as _glob
+    fixdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mocks", "fixtures")
+    data = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets", "answer.jsonl")
+    for ln in open(data):
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        r = json.loads(ln)
+        if not r.get("mock"):
+            continue
+        d = os.path.join(fixdir, r["mock"])
+        if not os.path.isdir(d):
+            fails.append("%s: fixture dir missing (%s)" % (r["id"], r["mock"]))
+            continue
+        blob = "".join(open(f).read() for f in _glob.glob(os.path.join(d, "*.txt"))).lower()
+        e = (r.get("expect_substr") or "").lower()
+        if e and (e in blob) == (r["id"] in COMPUTED_EXPECT):
+            fails.append("%s: expect_substr %r %s fixture %s"
+                         % (r["id"], e, "IS in" if e in blob else "absent from", r["mock"]))
+        for fb in r.get("forbid_substr", []):
+            if fb.lower() in blob:
+                fails.append("%s: forbid_substr %r is present in fixture %s -- unfair"
+                             % (r["id"], fb, r["mock"]))
+
+
 def main():
     fails = []
     tests = [test_detection, test_scratch_exemption, test_evidence_marks_truncation,
              test_evidence_budget, test_dropped_run_detection,
+             test_capped_run_detection,
+             test_mock_cases_satisfiable,
              test_effort_defaults_to_shipped]
-    n = len(DETECT) + len(EXEMPT) + len(tests) - 2
+    n = len(DETECT) + len(EXEMPT) + len(CAPPED) + len(tests) - 2
     for t in tests:
         t(fails)
     print("== UNIT (harness scoring) == %d checks, %d failed" % (n, len(fails)))
