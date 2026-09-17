@@ -3,25 +3,28 @@
 **Claude Code skills for the University of Chicago [Research Computing Center](https://rcc.uchicago.edu) (RCC).**
 
 These are [Agent Skills](https://code.claude.com/docs/en/skills) that turn Claude Code into a
-capable RCC assistant on the clusters (e.g. Midway3). Ask a plain-English question — "why is my
+capable RCC assistant on the clusters (e.g. Midway3). Ask a plain-English question ("why is my
 job pending?", "how busy are the GPU nodes?", "why can't I submit to my PI account?", "how do I
-request an A100 in an sbatch script?" — and Claude picks the right skill, runs the real
+request an A100 in an sbatch script?") and Claude picks the right skill, runs the real
 Slurm/`accounts`/Unix commands, and answers.
 
 Everything runs through Claude Code's built-in tools (`Bash`, `WebFetch`/`WebSearch`,
-`Read`/`Grep`). **No external service, API key, or local data mirror is required.**
+`Read`/`Grep`). **No external service, API key, or local data mirror is required.** One optional
+skill (`rcc-shared-drive-kb`) reads the RCC computational-scientist team Google shared drive
+when an `rclone` remote for it exists, and stays dormant when it doesn't.
 
 ## What's inside
 
 | Skill | What it does |
 |-------|--------------|
-| `slurm-job-management` | Inspect/manage Slurm jobs — `squeue`, `scontrol`, job details, extend time limits |
+| `slurm-job-management` | Inspect/manage Slurm jobs: `squeue`, `scontrol`, job details, extend time limits |
 | `cluster-monitoring` | Node hardware, GPU availability, cluster utilization via `sinfo`/`scontrol` |
 | `account-allocation-management` | PI account balances, allocations, SU usage, members, QOS, disk quota (`accounts`, `quota`) |
 | `pending-job-prediction` | Estimate how long a pending job will wait, from live partition load |
 | `shared-account-diagnostics` | Diagnose `MaxSubmitJobsPerAccount` / QOS-policy submission failures across a shared account |
 | `disk-file-management` | Disk usage, file/permission inspection, sharing a directory with your group |
 | `rcc-documentation-rag` | Answer how-to/policy/software questions from the **live** RCC docs (`docs.rcc.uchicago.edu`) |
+| `rcc-shared-drive-kb` | Internal team Google shared drive: SOPs, known-issue logs, per-service runbooks (optional) |
 | `web-search-fetch` | Fallback web search/fetch for questions the RCC tools/docs don't cover |
 | `slurm-utility-functions` | Shared low-level helpers for parsing/normalizing Slurm output |
 
@@ -34,6 +37,9 @@ outbound internet.
 
 - [Claude Code](https://code.claude.com/docs) installed and authenticated
 - An account on an RCC cluster (skills call `squeue`, `sinfo`, `accounts`, `quota`, etc.)
+- *Optional, RCC staff only:* an `rclone` remote named `gdrive:` pinned to the RCC
+  computational-scientist team shared drive, for `rcc-shared-drive-kb`. Check with
+  `rclone listremotes`; without it, that one skill sits idle and nothing else changes.
 
 ## Install
 
@@ -51,7 +57,7 @@ with `CLAUDE_SKILLS_DIR=/path ./setup.sh`.
 
 > ⚠️ **If `CLAUDE_CONFIG_DIR` is set, personal skills live in `$CLAUDE_CONFIG_DIR/skills` and
 > `~/.claude` is not consulted at all.** Installing to a hardcoded `~/.claude/skills` in that
-> case fails silently — no error, the skills simply never load, and the assistant behaves as
+> case fails silently: no error, the skills simply never load, and the assistant behaves as
 > if this repo does not exist. `setup.sh` honours `CLAUDE_CONFIG_DIR`; verify afterwards with:
 >
 > ```bash
@@ -73,11 +79,11 @@ for d in skills/*/; do ln -sfn "$PWD/$d" "$DEST/$(basename "$d")"; done
 
 ### Recommended: enable the cross-cutting operating rules
 
-The skills each carry their own safety rules, but a few behaviors are cross-cutting — auto-detect
-the current user for "my jobs/quota", tool priority (live CLI → live docs → web), never refuse a
-non-RCC question by scope, and the "can't delete/cancel" safety rules. To apply these in **any**
-directory, copy the block between the `operating-rules` markers in [`CLAUDE.md`](CLAUDE.md) into
-your `~/.claude/CLAUDE.md`.
+The skills each carry their own safety rules, but a few behaviors are cross-cutting: auto-detect
+the current user for "my jobs/quota", tool priority (live CLI → live docs → team drive →
+web), never refuse a non-RCC question by scope, and the "can't delete/cancel" safety rules. To
+apply these in **any** directory, copy the block between the `operating-rules` markers in
+[`CLAUDE.md`](CLAUDE.md) into your `~/.claude/CLAUDE.md`.
 
 (If you instead run Claude Code from inside this cloned repo, `CLAUDE.md` loads automatically and
 you can skip this step.)
@@ -98,13 +104,31 @@ alias c='claude --dangerously-skip-permissions'   # plain launch, no RCC config
 ```
 
 Drop the `CLAUDE_CODE_EFFORT_LEVEL=` prefix if you don't export that variable globally
-(`echo "${CLAUDE_CODE_EFFORT_LEVEL:-<unset>}"` — if unset, `--effort` alone is enough,
+(`echo "${CLAUDE_CODE_EFFORT_LEVEL:-<unset>}"`: if unset, `--effort` alone is enough,
 and you can drop that too and let `.claude/settings.json` govern).
 
 Reload with `source ~/.bashrc`, then run `r`.
 
-Because `r` does **not** `cd` into the repo, the project's `.claude/` is never
-auto-discovered — the flags are what carry the config across. So:
+That alias keeps your current working directory. To start every session **inside** the clone
+instead (so `skills/`, `evals/` and git history are reachable by relative path, and the
+project's `.claude/` is auto-discovered), make `r` a function that `cd`s in a *subshell* (your
+own shell stays where it was) and keep the launch directory in the workspace:
+
+```bash
+r() {
+  local rcc=/path/to/RCC-Skills launch=$PWD
+  local -a add=(); [[ $launch != "$rcc" ]] && add=( --add-dir "$launch" )
+  ( cd "$rcc" || exit 1
+    claude --dangerously-skip-permissions --effort high "${add[@]}" \
+      --settings .claude/settings.json --append-system-prompt "$(cat CLAUDE.md)" "$@" )
+}
+```
+
+The cost is that "what's using space **here**?" now means the clone, not the directory you
+typed `r` in, so name the path explicitly when you mean the latter.
+
+With the alias form (no `cd`), the project's `.claude/` is never
+auto-discovered: the flags are what carry the config across. So:
 
 - **Skills** must be installed into your Claude config dir (`./setup.sh`, above).
 - **The output style** must live there too, or the `outputStyle` name won't resolve:
@@ -126,20 +150,20 @@ auto-discovered — the flags are what carry the config across. So:
 > in environments you trust.
 
 `.claude/settings.json` sets **high** reasoning effort and the terse **`RCC Answers`** output
-style (answer first, no narration or filler) — for RCC sessions only, not your other projects.
+style (answer first, no narration or filler), for RCC sessions only, not your other projects.
 Want a different level for yourself? Add a personal, git-ignored override:
 `echo '{ "effortLevel": "xhigh" }' > .claude/settings.local.json`. Prefer the standard,
 explanatory style? Run `/output-style default`, or put `"outputStyle": "default"` in that same
 local file. **Verify what a running session actually has** from the startup banner
 (`Opus 5 (1M context) with <level> effort`) or `/effort`. There is no way to read the
-effective level from outside a session — it is absent from `--output-format json` and from
-`--debug` — so the banner is the only reliable check. Confirm it after any change here
+effective level from outside a session (it is absent from `--output-format json` and from
+`--debug`), so the banner is the only reliable check. Confirm it after any change here
 rather than reasoning about which config layer should have won.
 
 ## How it works
 
 Each skill is a directory with a `SKILL.md` whose front-matter `description` tells Claude *when* to
-use it. You don't invoke skills by name — just ask naturally, and Claude auto-selects and loads the
+use it. You don't invoke skills by name: just ask naturally, and Claude auto-selects and loads the
 relevant one. Example:
 
 ```
@@ -153,7 +177,8 @@ These skills are **read-only by default**. They will **never** delete files or c
 (`rm`, `scancel`). The only write actions they can take are safe ones: extending a running job's
 time limit (`scontrol update ... TimeLimit`) and adjusting group ownership/permissions
 (`chgrp`/`chmod`) when you ask to share a directory. Any destructive action is left for you to run
-manually.
+manually. The shared-drive skill is read-only too: it reads and summarizes, and never uploads,
+edits, moves, or trashes a file in Drive.
 
 ## Update / uninstall
 

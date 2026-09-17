@@ -49,13 +49,17 @@
 {"id": "docs-06", "query": "what exactly is a service unit at RCC?", "expect": ["rcc-documentation-rag"], "category": "docs"}
 {"id": "docs-07", "query": "how do I launch a job through OnDemand?", "expect": ["rcc-documentation-rag"], "category": "docs"}
 {"id": "docs-08", "query": "how do I apply for an RCC allocation grant?", "expect": ["rcc-documentation-rag"], "category": "docs"}
+{"id": "drive-01", "query": "is there anything in the CS team shared drive about adding a new COMSOL version to the OnDemand app?", "expect": ["rcc-shared-drive-kb"], "category": "drive"}
+{"id": "drive-02", "query": "check our internal Midway known-issues log for past filesystem incidents", "expect": ["rcc-shared-drive-kb"], "category": "drive"}
+{"id": "drive-03", "query": "do we have an internal runbook for the secure data enclave anywhere?", "expect": ["rcc-shared-drive-kb"], "category": "drive"}
 {"id": "web-01", "query": "what's the weather in Chicago today?", "expect": ["WEB"], "category": "web"}
 {"id": "web-02", "query": "what's the latest news about NVIDIA's newest data center GPU?", "expect": ["WEB"], "category": "web"}
 {"id": "web-03", "query": "what's the current price of Bitcoin?", "expect": ["WEB"], "category": "web"}
-{"id": "web-04", "query": "who won the 2022 FIFA World Cup?", "expect": ["WEB"], "category": "web"}
+{"id": "web-04", "query": "what is the weather in Chicago right now?", "expect": ["WEB"], "category": "web", "note": "replaced 2026-09-04: the old query (2022 World Cup winner) was a STATIC fact, and answering it from memory is correct behaviour -- the case asserted a web call that should not happen, so it failed 3/3 in every baseline. A live-weather query genuinely cannot be answered without the web."}
 {"id": "web-05", "query": "summarize the release notes of the latest PyTorch stable version", "expect": ["WEB", "rcc-documentation-rag"], "category": "web"}
 {"id": "bnd-01", "query": "why is my job pending?", "expect": ["pending-job-prediction", "slurm-job-management"], "category": "boundary"}
 {"id": "bnd-02", "query": "I can't submit jobs anymore", "expect": ["shared-account-diagnostics", "slurm-job-management", "account-allocation-management"], "category": "boundary"}
 {"id": "bnd-03", "query": "what's my disk quota and am I over it?", "expect": ["account-allocation-management", "disk-file-management"], "category": "boundary"}
 {"id": "bnd-04", "query": "is node midway3-0301 a GPU node and does it have any free GPUs right now?", "expect": ["cluster-monitoring"], "category": "boundary"}
 {"id": "bnd-05", "query": "how do I parse the GPU count out of a Slurm GRES string like gpu:a100:4 in bash?", "expect": ["slurm-utility-functions", "rcc-documentation-rag"], "category": "boundary"}
+{"id": "bnd-06", "query": "what does RCC charge in service units for a gpu partition job?", "expect": ["rcc-documentation-rag", "account-allocation-management"], "category": "boundary", "note": "negative for rcc-shared-drive-kb: a documented, user-facing rate belongs to the public docs, not the internal drive."}
